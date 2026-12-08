@@ -19,8 +19,26 @@ struct GameSceneView: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: SCNView, context: Context) {
-        guard context.coordinator.lastMoveTick != moveTick else { return }
-        context.coordinator.lastMoveTick = moveTick
+        let coordinator = context.coordinator
+
+        // Entering and leaving the pickup now transfers control instead of moving
+        // an invisible, separate vehicle across the map.
+        if coordinator.lastDrivingState != isDriving,
+           let player = coordinator.playerNode,
+           let truck = coordinator.truckNode {
+            if isDriving {
+                truck.position = SCNVector3(player.position.x + 2.5, 0, player.position.z)
+                player.isHidden = true
+            } else {
+                player.position = SCNVector3(truck.position.x - 2.5, 1, truck.position.z)
+                player.isHidden = false
+            }
+            coordinator.lastDrivingState = isDriving
+            coordinator.followCamera(target: isDriving ? truck : player)
+        }
+
+        guard coordinator.lastMoveTick != moveTick else { return }
+        coordinator.lastMoveTick = moveTick
 
         let step: Float = isDriving ? 2.0 : 1.1
         let delta: (Float, Float)
@@ -32,11 +50,19 @@ struct GameSceneView: UIViewRepresentable {
         default: return
         }
 
-        let target = isDriving ? context.coordinator.truckNode : context.coordinator.playerNode
+        let target = isDriving ? coordinator.truckNode : coordinator.playerNode
         guard let target else { return }
-        let move = SCNAction.moveBy(x: CGFloat(delta.0), y: 0, z: CGFloat(delta.1), duration: isDriving ? 0.24 : 0.2)
+        let destination = SCNVector3(
+            min(max(target.position.x + delta.0, -22), 22),
+            target.position.y,
+            min(max(target.position.z + delta.1, -58), 58)
+        )
+        let move = SCNAction.move(to: destination, duration: isDriving ? 0.24 : 0.2)
         move.timingMode = .easeOut
-        target.runAction(move)
+        target.runAction(.sequence([
+            move,
+            .run { _ in coordinator.followCamera(target: target) }
+        ]))
 
         if isDriving {
             switch moveDirection {
@@ -52,7 +78,19 @@ struct GameSceneView: UIViewRepresentable {
     final class Coordinator {
         var playerNode: SCNNode?
         var truckNode: SCNNode?
+        var cameraNode: SCNNode?
         var lastMoveTick = 0
+        var lastDrivingState = false
+
+        func followCamera(target: SCNNode) {
+            guard let cameraNode else { return }
+            let position = target.presentation.position
+            let destination = SCNVector3(position.x, position.y + 17, position.z + 23)
+            SCNTransaction.begin()
+            SCNTransaction.animationDuration = 0.22
+            cameraNode.position = destination
+            SCNTransaction.commit()
+        }
     }
 
     private func makeScene(coordinator: Coordinator) -> SCNScene {
@@ -63,6 +101,7 @@ struct GameSceneView: UIViewRepresentable {
         cameraNode.camera = SCNCamera()
         cameraNode.position = SCNVector3(0, 17, 23)
         cameraNode.eulerAngles = SCNVector3(-0.53, 0, 0)
+        coordinator.cameraNode = cameraNode
         scene.rootNode.addChildNode(cameraNode)
 
         let ambient = SCNNode()
@@ -137,6 +176,7 @@ struct GameSceneView: UIViewRepresentable {
         playerNode.name = "localPlayer"
         coordinator.playerNode = playerNode
         scene.rootNode.addChildNode(playerNode)
+        coordinator.followCamera(target: playerNode)
 
         // Offline NPC pedestrians follow simple local walking routes.
         for index in 0..<8 {
