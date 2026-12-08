@@ -6,6 +6,38 @@ private enum GameTeam: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+@MainActor
+private final class LocalGameProgress: ObservableObject {
+    @Published private(set) var cash: Int
+    @Published private(set) var visitedPoints: Int
+    @Published private(set) var notice: String
+
+    private let cashKey = "cartelGameOfflineCash"
+    private let visitsKey = "cartelGameVisitedPoints"
+
+    init() {
+        cash = UserDefaults.standard.integer(forKey: cashKey)
+        visitedPoints = UserDefaults.standard.integer(forKey: visitsKey)
+        notice = "Explora el barrio y descubre sus lugares."
+    }
+
+    func visitNextPoint() {
+        guard visitedPoints < 5 else {
+            notice = "Ya descubriste todos los puntos de esta ruta."
+            return
+        }
+        visitedPoints += 1
+        UserDefaults.standard.set(visitedPoints, forKey: visitsKey)
+        if visitedPoints == 5 {
+            cash += 100
+            UserDefaults.standard.set(cash, forKey: cashKey)
+            notice = "Ruta completada. Ganaste $100 del juego."
+        } else {
+            notice = "Punto descubierto: \(visitedPoints) de 5."
+        }
+    }
+}
+
 struct ContentView: View {
     @AppStorage("selectedGameTeam") private var selectedTeam = ""
     @State private var isPlaying = false
@@ -67,6 +99,7 @@ private struct GameScreen: View {
     @State private var moveTick = 0
     @State private var isDriving = false
     @StateObject private var radio = LocalRadioPlayer()
+    @StateObject private var progress = LocalGameProgress()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -76,15 +109,19 @@ private struct GameScreen: View {
                     Text("EQUIPO: \(teamName)").font(.caption.bold()).foregroundStyle(.orange)
                 }
                 Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("$\(progress.cash)").font(.headline.bold()).foregroundStyle(.green)
+                    Text("DINERO DEL JUEGO").font(.system(size: 8, weight: .bold)).foregroundStyle(.white.opacity(0.55))
+                }
                 Button(isDriving ? "BAJAR" : "CONDUCIR") { isDriving.toggle() }
                     .font(.caption.bold()).tint(.orange)
-                Button("CAMBIAR EQUIPO", action: onExit).font(.caption.bold()).tint(.orange)
+                Button("SALIR", action: onExit).font(.caption.bold()).tint(.orange)
             }
             .padding(.horizontal).padding(.vertical, 10)
 
             GameSceneView(moveDirection: moveDirection, moveTick: moveTick, isDriving: isDriving)
                 .overlay(alignment: .topLeading) {
-                    Text(isDriving ? "MODO CONDUCCIÓN · VELOCIDAD LOCAL" : "A PIE · EXPLORACIÓN")
+                    Text(isDriving ? "MODO CONDUCCIÓN" : "A PIE · EXPLORACIÓN")
                         .font(.system(size: 9, weight: .bold)).padding(8)
                         .background(.black.opacity(0.65)).clipShape(Capsule()).padding(10)
                 }
@@ -100,8 +137,30 @@ private struct GameScreen: View {
                     .padding(.bottom, 14)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            activityPanel
             radioPanel
         }
+    }
+
+    private var activityPanel: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Label("RUTA DE EXPLORACIÓN", systemImage: "map").font(.caption.bold()).foregroundStyle(.orange)
+                Spacer()
+                Text("\(progress.visitedPoints)/5 lugares").font(.caption2.monospacedDigit()).foregroundStyle(.white.opacity(0.7))
+            }
+            ProgressView(value: Double(progress.visitedPoints), total: 5).tint(.orange)
+            HStack {
+                Text(progress.notice).font(.system(size: 10)).foregroundStyle(.white.opacity(0.65)).lineLimit(2)
+                Spacer(minLength: 6)
+                Button("DESCUBRIR PUNTO") { progress.visitNextPoint() }
+                    .font(.system(size: 10, weight: .bold)).tint(.orange)
+                    .disabled(progress.visitedPoints >= 5)
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 9)
+        .background(Color.white.opacity(0.055))
     }
 
     private var radioPanel: some View {
