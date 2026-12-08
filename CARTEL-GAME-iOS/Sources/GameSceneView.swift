@@ -74,13 +74,55 @@ struct GameSceneView: UIViewRepresentable {
         playerNode.position = SCNVector3(0, 1, 7)
         scene.rootNode.addChildNode(playerNode)
 
+        // NPCs with simple local walking routes (no networking).
         for index in 0..<4 {
             let npc = SCNCapsule(capRadius: 0.34, height: 1.7)
             npc.firstMaterial?.diffuse.contents = UIColor(red: 0.22, green: 0.48, blue: 0.72, alpha: 1)
             let npcNode = SCNNode(geometry: npc)
-            npcNode.position = SCNVector3(Float(index % 2 == 0 ? -2.2 : 2.2), 0.9, Float(index * 5 - 8))
+            let laneX: Float = index % 2 == 0 ? -2.2 : 2.2
+            npcNode.position = SCNVector3(laneX, 0.9, Float(index * 5 - 8))
+            let walkOut = SCNAction.moveBy(x: index % 2 == 0 ? 0.8 : -0.8, y: 0, z: 0, duration: 2.4)
+            let walkBack = SCNAction.moveBy(x: index % 2 == 0 ? -0.8 : 0.8, y: 0, z: 0, duration: 2.4)
+            let pause = SCNAction.wait(duration: 0.5)
+            npcNode.runAction(.repeatForever(.sequence([walkOut, pause, walkBack, pause])))
             scene.rootNode.addChildNode(npcNode)
         }
+
+        // Provisional parked armored pickup. Replace with the user's original 3D model later.
+        let truck = SCNNode()
+        truck.name = "armoredPickupPlaceholder"
+
+        let body = SCNBox(width: 2.25, height: 0.85, length: 4.2, chamferRadius: 0.12)
+        body.firstMaterial?.diffuse.contents = UIColor(red: 0.16, green: 0.18, blue: 0.17, alpha: 1)
+        let bodyNode = SCNNode(geometry: body)
+        bodyNode.position = SCNVector3(0, 0.95, 0)
+        truck.addChildNode(bodyNode)
+
+        let cabin = SCNBox(width: 1.9, height: 0.85, length: 1.8, chamferRadius: 0.08)
+        cabin.firstMaterial?.diffuse.contents = UIColor(red: 0.12, green: 0.14, blue: 0.14, alpha: 1)
+        let cabinNode = SCNNode(geometry: cabin)
+        cabinNode.position = SCNVector3(0, 1.72, -0.25)
+        truck.addChildNode(cabinNode)
+
+        let bumper = SCNBox(width: 2.35, height: 0.22, length: 0.25, chamferRadius: 0.03)
+        bumper.firstMaterial?.diffuse.contents = UIColor.darkGray
+        let bumperNode = SCNNode(geometry: bumper)
+        bumperNode.position = SCNVector3(0, 0.55, 2.15)
+        truck.addChildNode(bumperNode)
+
+        for x: Float in [-1.12, 1.12] {
+            for z: Float in [-1.35, 1.35] {
+                let wheel = SCNCylinder(radius: 0.43, height: 0.24)
+                wheel.firstMaterial?.diffuse.contents = UIColor(white: 0.035, alpha: 1)
+                let wheelNode = SCNNode(geometry: wheel)
+                wheelNode.eulerAngles.z = .pi / 2
+                wheelNode.position = SCNVector3(x, 0.48, z)
+                truck.addChildNode(wheelNode)
+            }
+        }
+        truck.position = SCNVector3(4.8, 0, 5)
+        scene.rootNode.addChildNode(truck)
+
         return scene
     }
 }
