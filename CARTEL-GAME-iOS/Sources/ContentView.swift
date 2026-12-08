@@ -1,13 +1,8 @@
 import SwiftUI
 
 private enum GameTeam: String, CaseIterable, Identifiable {
-    case cdn = "CDN"
-    case metros = "METROS"
-    case escorpion = "ESCORPIÓN"
-    case mf = "MF"
-    case cdjn = "CDJN"
-    case cds = "CDS"
-    case familia = "LA FAMILIA MICHOACANA"
+    case cdn = "CDN", metros = "METROS", escorpion = "ESCORPIÓN", mf = "MF"
+    case cdjn = "CDJN", cds = "CDS", familia = "LA FAMILIA MICHOACANA"
     var id: String { rawValue }
 }
 
@@ -18,11 +13,8 @@ struct ContentView: View {
     var body: some View {
         ZStack {
             Color(red: 0.035, green: 0.045, blue: 0.055).ignoresSafeArea()
-            if isPlaying {
-                GameScreen(teamName: selectedTeam) { isPlaying = false }
-            } else {
-                teamSelection
-            }
+            if isPlaying { GameScreen(teamName: selectedTeam) { isPlaying = false } }
+            else { teamSelection }
         }
         .preferredColorScheme(.dark)
     }
@@ -31,33 +23,19 @@ struct ContentView: View {
         ScrollView {
             VStack(spacing: 22) {
                 VStack(spacing: 6) {
-                    Text("CARTEL-GAME")
-                        .font(.system(size: 34, weight: .black, design: .rounded))
-                        .tracking(2)
-                    Text("ELIGE TU EQUIPO")
-                        .font(.headline)
-                        .tracking(3)
-                        .foregroundStyle(.white.opacity(0.65))
+                    Text("CARTEL-GAME").font(.system(size: 34, weight: .black, design: .rounded)).tracking(2)
+                    Text("ELIGE TU EQUIPO").font(.headline).tracking(3).foregroundStyle(.white.opacity(0.65))
                 }
                 .padding(.top, 42)
-
-                Text("Tu elección se guarda en este iPhone.")
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.6))
-
+                Text("Tu elección se guarda en este iPhone.").font(.subheadline).foregroundStyle(.white.opacity(0.6))
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                     ForEach(GameTeam.allCases) { team in
-                        Button {
-                            selectedTeam = team.rawValue
-                        } label: {
+                        Button { selectedTeam = team.rawValue } label: {
                             VStack(spacing: 12) {
                                 Image(systemName: selectedTeam == team.rawValue ? "checkmark.shield.fill" : "shield.lefthalf.filled")
                                     .font(.system(size: 30))
-                                Text(team.rawValue)
-                                    .font(.system(size: 14, weight: .bold))
-                                    .multilineTextAlignment(.center)
-                                    .minimumScaleFactor(0.75)
-                                    .lineLimit(2)
+                                Text(team.rawValue).font(.system(size: 14, weight: .bold))
+                                    .multilineTextAlignment(.center).minimumScaleFactor(0.75).lineLimit(2)
                             }
                             .frame(maxWidth: .infinity, minHeight: 104)
                             .background(selectedTeam == team.rawValue ? Color.orange.opacity(0.24) : Color.white.opacity(0.07))
@@ -67,27 +45,15 @@ struct ContentView: View {
                         .buttonStyle(.plain)
                     }
                 }
-
-                Button {
-                    isPlaying = true
-                } label: {
-                    Text("ENTRAR AL JUEGO")
-                        .font(.headline.weight(.black))
-                        .tracking(1.5)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 17)
+                Button { isPlaying = true } label: {
+                    Text("ENTRAR AL JUEGO").font(.headline.weight(.black)).tracking(1.5)
+                        .frame(maxWidth: .infinity).padding(.vertical, 17)
                         .background(selectedTeam.isEmpty ? Color.gray.opacity(0.35) : Color.orange)
-                        .foregroundStyle(.black)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .foregroundStyle(.black).clipShape(RoundedRectangle(cornerRadius: 14))
                 }
-                .disabled(selectedTeam.isEmpty)
-                .padding(.top, 8)
-
-                Text("MODO SIN CONEXIÓN · PARTIDA LOCAL")
-                    .font(.caption2.weight(.semibold))
-                    .tracking(1.5)
-                    .foregroundStyle(.white.opacity(0.4))
-                    .padding(.bottom, 30)
+                .disabled(selectedTeam.isEmpty).padding(.top, 8)
+                Text("MODO SIN CONEXIÓN · PARTIDA LOCAL").font(.caption2.weight(.semibold))
+                    .tracking(1.5).foregroundStyle(.white.opacity(0.4)).padding(.bottom, 30)
             }
             .padding(.horizontal, 20)
         }
@@ -99,6 +65,7 @@ private struct GameScreen: View {
     let onExit: () -> Void
     @State private var moveDirection = ""
     @State private var moveTick = 0
+    @State private var isDriving = false
     @StateObject private var radio = LocalRadioPlayer()
 
     var body: some View {
@@ -109,14 +76,18 @@ private struct GameScreen: View {
                     Text("EQUIPO: \(teamName)").font(.caption.bold()).foregroundStyle(.orange)
                 }
                 Spacer()
-                Button("CAMBIAR EQUIPO", action: onExit)
-                    .font(.caption.bold())
-                    .tint(.orange)
+                Button(isDriving ? "BAJAR" : "CONDUCIR") { isDriving.toggle() }
+                    .font(.caption.bold()).tint(.orange)
+                Button("CAMBIAR EQUIPO", action: onExit).font(.caption.bold()).tint(.orange)
             }
-            .padding(.horizontal)
-            .padding(.vertical, 10)
+            .padding(.horizontal).padding(.vertical, 10)
 
-            GameSceneView(moveDirection: moveDirection, moveTick: moveTick)
+            GameSceneView(moveDirection: moveDirection, moveTick: moveTick, isDriving: isDriving)
+                .overlay(alignment: .topLeading) {
+                    Text(isDriving ? "MODO CONDUCCIÓN · VELOCIDAD LOCAL" : "A PIE · EXPLORACIÓN")
+                        .font(.system(size: 9, weight: .bold)).padding(8)
+                        .background(.black.opacity(0.65)).clipShape(Capsule()).padding(10)
+                }
                 .overlay(alignment: .bottom) {
                     HStack(spacing: 12) {
                         moveButton("left", symbol: "arrow.left")
@@ -129,7 +100,6 @@ private struct GameScreen: View {
                     .padding(.bottom, 14)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-
             radioPanel
         }
     }
@@ -137,31 +107,18 @@ private struct GameScreen: View {
     private var radioPanel: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label("RADIO LOCAL", systemImage: "music.note")
-                    .font(.caption.bold())
-                    .foregroundStyle(.orange)
+                Label("RADIO LOCAL", systemImage: "music.note").font(.caption.bold()).foregroundStyle(.orange)
                 Spacer()
-                Button(radio.isPlaying ? "PAUSAR" : "REANUDAR") {
-                    radio.togglePlayback()
-                }
-                .font(.caption2.bold())
-                .disabled(radio.currentTrack == nil)
-                Button("DETENER") { radio.stop() }
-                    .font(.caption2.bold())
-                    .disabled(radio.currentTrack == nil)
+                Button(radio.isPlaying ? "PAUSAR" : "REANUDAR") { radio.togglePlayback() }
+                    .font(.caption2.bold()).disabled(radio.currentTrack == nil)
+                Button("DETENER") { radio.stop() }.font(.caption2.bold()).disabled(radio.currentTrack == nil)
             }
-
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(radio.tracks) { track in
-                        Button {
-                            radio.play(track)
-                        } label: {
-                            Text(track.title)
-                                .font(.caption2.weight(.semibold))
-                                .lineLimit(1)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 8)
+                        Button { radio.play(track) } label: {
+                            Text(track.title).font(.caption2.weight(.semibold)).lineLimit(1)
+                                .padding(.horizontal, 10).padding(.vertical, 8)
                                 .background(radio.currentTrack?.id == track.id ? Color.orange.opacity(0.28) : Color.white.opacity(0.09))
                                 .clipShape(Capsule())
                         }
@@ -169,15 +126,9 @@ private struct GameScreen: View {
                     }
                 }
             }
-
-            Text(radio.status)
-                .font(.system(size: 10))
-                .foregroundStyle(.white.opacity(0.55))
-                .lineLimit(1)
+            Text(radio.status).font(.system(size: 10)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 10)
-        .padding(.bottom, 8)
+        .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 8)
         .background(Color.black.opacity(0.72))
     }
 
@@ -186,13 +137,9 @@ private struct GameScreen: View {
             moveDirection = direction
             moveTick += 1
         } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 20, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 54, height: 54)
-                .background(.black.opacity(0.68))
-                .overlay(Circle().stroke(Color.white.opacity(0.55), lineWidth: 1))
-                .clipShape(Circle())
+            Image(systemName: symbol).font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 54, height: 54).background(.black.opacity(0.68))
+                .overlay(Circle().stroke(Color.white.opacity(0.55), lineWidth: 1)).clipShape(Circle())
         }
         .buttonStyle(.plain)
     }
