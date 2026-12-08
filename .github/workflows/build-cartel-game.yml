@@ -8,19 +8,43 @@ on:
       - ".github/workflows/build-cartel-game.yml"
   workflow_dispatch:
 
+# Keep only the newest pending build for this branch.
+concurrency:
+  group: cartel-game-ios-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    runs-on: macos-15
+    # macos-15 selects ARM64; use the supported Intel x64 macOS 15 image.
+    runs-on: macos-15-intel
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Inspect macOS runner
+        run: |
+          echo "=== macOS ==="
+          sw_vers
+          echo "=== Architecture ==="
+          uname -m
+          echo "=== Xcode ==="
+          xcodebuild -version
+
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode.app
+
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
       - name: Generate project
         working-directory: CARTEL-GAME-iOS
         run: xcodegen generate
+
       - name: Build unsigned app
         working-directory: CARTEL-GAME-iOS
         run: |
@@ -32,6 +56,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/CARTEL-GAME-DerivedData" \
             CODE_SIGNING_ALLOWED=NO \
             build
+
       - name: Package unsigned IPA
         working-directory: CARTEL-GAME-iOS
         run: |
@@ -40,6 +65,7 @@ jobs:
           mkdir -p Payload
           cp -R "$APP" Payload/CARTEL-GAME.app
           /usr/bin/zip -qr CARTEL-GAME-unsigned.ipa Payload
+
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
