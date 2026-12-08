@@ -231,10 +231,10 @@ struct GameSceneView: UIViewRepresentable {
         let height = max(maximum.y - minimum.y, 1)
         let scale = min(0.48 / CGFloat(height), 3.8 / CGFloat(width))
         textNode.scale = SCNVector3(Float(scale), Float(scale), Float(scale))
-        let scaledTextWidth = width * scale
-        let scaledTextHeight = height * scale
-        let halfTextWidth = Float(scaledTextWidth / 2)
-        let halfTextHeight = Float(scaledTextHeight / 2)
+        let scaledTextWidth = Float(CGFloat(width) * scale)
+        let scaledTextHeight = Float(CGFloat(height) * scale)
+        let halfTextWidth = scaledTextWidth / 2
+        let halfTextHeight = scaledTextHeight / 2
         let textX = position.x - halfTextWidth
         let textY = position.y - halfTextHeight
         let textZ = position.z + Float(0.08)
