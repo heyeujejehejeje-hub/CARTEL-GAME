@@ -8,10 +8,6 @@ on:
       - ".github/workflows/build-cartel-game.yml"
   workflow_dispatch:
 
-concurrency:
-  group: cartel-game-ios-\${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
     runs-on: macos-15
