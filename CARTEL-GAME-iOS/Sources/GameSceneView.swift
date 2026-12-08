@@ -96,7 +96,11 @@ struct GameSceneView: UIViewRepresentable {
 
     private func makeScene(coordinator: Coordinator) -> SCNScene {
         let scene = SCNScene()
-        scene.background.contents = UIColor(red: 0.08, green: 0.10, blue: 0.12, alpha: 1)
+        scene.background.contents = UIColor(red: 0.36, green: 0.48, blue: 0.55, alpha: 1)
+        scene.fogColor = UIColor(red: 0.48, green: 0.48, blue: 0.43, alpha: 1)
+        scene.fogStartDistance = 48
+        scene.fogEndDistance = 135
+        scene.fogDensityExponent = 1.25
 
         let cameraNode = SCNNode()
         cameraNode.camera = SCNCamera()
@@ -362,6 +366,14 @@ struct GameSceneView: UIViewRepresentable {
     }
 
     private func makeArmoredPickup() -> SCNNode {
+        if let url = Bundle.main.url(forResource: "armored_pickup", withExtension: "usdz"),
+           let loadedScene = try? SCNScene(url: url, options: nil) {
+            let importedTruck = loadedScene.rootNode.clone()
+            importedTruck.name = "armoredPickup"
+            importedTruck.scale = SCNVector3(1, 1, 1)
+            return importedTruck
+        }
+
         let truck = SCNNode()
         truck.name = "armoredPickup"
 
