@@ -260,6 +260,28 @@ struct GameSceneView: UIViewRepresentable {
         headNode.position = SCNVector3(0, 1.83, 0)
         character.addChildNode(headNode)
 
+        // Small facial features give the fallback character a readable face
+        // instead of the featureless placeholder sphere.
+        for side: Float in [-1, 1] {
+            let eye = SCNSphere(radius: 0.027)
+            eye.firstMaterial?.diffuse.contents = UIColor(white: 0.045, alpha: 1)
+            let eyeNode = SCNNode(geometry: eye)
+            eyeNode.position = SCNVector3(side * 0.082, 1.86, 0.224)
+            character.addChildNode(eyeNode)
+
+            let brow = SCNBox(width: 0.085, height: 0.025, length: 0.025, chamferRadius: 0.01)
+            brow.firstMaterial?.diffuse.contents = UIColor(red: 0.10, green: 0.07, blue: 0.055, alpha: 1)
+            let browNode = SCNNode(geometry: brow)
+            browNode.position = SCNVector3(side * 0.082, 1.925, 0.218)
+            character.addChildNode(browNode)
+        }
+        let nose = SCNSphere(radius: 0.045)
+        nose.firstMaterial?.diffuse.contents = skinColor
+        let noseNode = SCNNode(geometry: nose)
+        noseNode.scale = SCNVector3(0.75, 1, 0.75)
+        noseNode.position = SCNVector3(0, 1.79, 0.235)
+        character.addChildNode(noseNode)
+
         let hair = SCNSphere(radius: 0.25)
         hair.firstMaterial?.diffuse.contents = UIColor(red: 0.075, green: 0.055, blue: 0.045, alpha: 1)
         let hairNode = SCNNode(geometry: hair)
@@ -294,6 +316,21 @@ struct GameSceneView: UIViewRepresentable {
         chainNode.eulerAngles.x = .pi / 2
         chainNode.position = SCNVector3(0, 1.48, 0.015)
         character.addChildNode(chainNode)
+
+        // Gold wrist accessories and a subtle shirt detail.
+        for side: Float in [-1, 1] {
+            let bracelet = SCNTorus(ringRadius: 0.105, pipeRadius: 0.018)
+            bracelet.firstMaterial?.diffuse.contents = UIColor(red: 0.88, green: 0.68, blue: 0.25, alpha: 1)
+            let braceletNode = SCNNode(geometry: bracelet)
+            braceletNode.eulerAngles.x = .pi / 2
+            braceletNode.position = SCNVector3(side * 0.39, 0.91, 0)
+            character.addChildNode(braceletNode)
+        }
+        let shirtSeam = SCNBox(width: 0.025, height: 0.56, length: 0.012, chamferRadius: 0)
+        shirtSeam.firstMaterial?.diffuse.contents = UIColor.white.withAlphaComponent(0.18)
+        let seamNode = SCNNode(geometry: shirtSeam)
+        seamNode.position = SCNVector3(0, 1.17, 0.315)
+        character.addChildNode(seamNode)
 
         let idleUp = SCNAction.moveBy(x: 0, y: 0.025, z: 0, duration: 0.8)
         let idleDown = SCNAction.moveBy(x: 0, y: -0.025, z: 0, duration: 0.8)
@@ -388,6 +425,51 @@ struct GameSceneView: UIViewRepresentable {
         let cabinNode = SCNNode(geometry: cabin)
         cabinNode.position = SCNVector3(0, 1.72, -0.25)
         truck.addChildNode(cabinNode)
+
+        let glassMaterial = SCNMaterial()
+        glassMaterial.diffuse.contents = UIColor(red: 0.055, green: 0.09, blue: 0.105, alpha: 1)
+        glassMaterial.metalness.contents = 0.25
+        glassMaterial.roughness.contents = 0.22
+        let windshield = SCNBox(width: 1.52, height: 0.48, length: 0.035, chamferRadius: 0.025)
+        windshield.firstMaterial = glassMaterial
+        let windshieldNode = SCNNode(geometry: windshield)
+        windshieldNode.position = SCNVector3(0, 1.78, 0.675)
+        truck.addChildNode(windshieldNode)
+
+        for side: Float in [-1, 1] {
+            let sideWindow = SCNBox(width: 0.035, height: 0.46, length: 1.15, chamferRadius: 0.02)
+            sideWindow.firstMaterial = glassMaterial
+            let windowNode = SCNNode(geometry: sideWindow)
+            windowNode.position = SCNVector3(side * 0.965, 1.78, -0.25)
+            truck.addChildNode(windowNode)
+
+            let fender = SCNTorus(ringRadius: 0.49, pipeRadius: 0.075)
+            fender.firstMaterial?.diffuse.contents = UIColor(white: 0.09, alpha: 1)
+            let fenderNode = SCNNode(geometry: fender)
+            fenderNode.eulerAngles.y = .pi / 2
+            fenderNode.position = SCNVector3(side * 1.105, 0.48, 1.35)
+            truck.addChildNode(fenderNode)
+        }
+
+        let roof = SCNBox(width: 2.0, height: 0.12, length: 1.95, chamferRadius: 0.06)
+        roof.firstMaterial?.diffuse.contents = UIColor(red: 0.10, green: 0.12, blue: 0.115, alpha: 1)
+        let roofNode = SCNNode(geometry: roof)
+        roofNode.position = SCNVector3(0, 2.17, -0.25)
+        truck.addChildNode(roofNode)
+
+        let grille = SCNBox(width: 0.82, height: 0.30, length: 0.045, chamferRadius: 0.025)
+        grille.firstMaterial?.diffuse.contents = UIColor(white: 0.055, alpha: 1)
+        let grilleNode = SCNNode(geometry: grille)
+        grilleNode.position = SCNVector3(0, 0.94, 2.125)
+        truck.addChildNode(grilleNode)
+
+        for side: Float in [-1, 1] {
+            let headlight = SCNBox(width: 0.36, height: 0.23, length: 0.06, chamferRadius: 0.035)
+            headlight.firstMaterial?.diffuse.contents = UIColor(red: 0.92, green: 0.78, blue: 0.48, alpha: 1)
+            let lightNode = SCNNode(geometry: headlight)
+            lightNode.position = SCNVector3(side * 0.78, 1.05, 2.13)
+            truck.addChildNode(lightNode)
+        }
 
         let bumper = SCNBox(width: 2.35, height: 0.22, length: 0.25, chamferRadius: 0.03)
         bumper.firstMaterial?.diffuse.contents = UIColor.darkGray
