@@ -7,7 +7,7 @@ private enum GameTeam: String, CaseIterable, Identifiable {
 }
 
 private enum GamePanel: String, Identifiable {
-    case shop, wardrobe, house, npc
+    case shop, wardrobe, house, npc, radio
     var id: String { rawValue }
 }
 
@@ -82,6 +82,8 @@ struct ContentView: View {
             else { teamSelection }
         }
         .preferredColorScheme(.dark)
+        .statusBarHidden(isPlaying)
+        .ignoresSafeArea(isPlaying ? .all : [])
     }
 
     private var teamSelection: some View {
@@ -136,58 +138,103 @@ private struct GameScreen: View {
     @State private var activePanel: GamePanel?
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("CARTEL-GAME").font(.headline.bold())
-                    Text("EQUIPO: \(teamName)").font(.caption.bold()).foregroundStyle(.orange)
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("$\(progress.cash)").font(.headline.bold()).foregroundStyle(.green)
-                    Text("DINERO DEL JUEGO").font(.system(size: 8, weight: .bold)).foregroundStyle(.white.opacity(0.55))
-                }
-                Button(isDriving ? "BAJAR" : "CONDUCIR") { isDriving.toggle() }
-                    .font(.caption.bold()).tint(.orange)
-                Button("SALIR", action: onExit).font(.caption.bold()).tint(.orange)
-            }
-            .padding(.horizontal).padding(.vertical, 10)
-
+        ZStack {
             GameSceneView(moveDirection: moveDirection, moveTick: moveTick, isDriving: isDriving)
-                .overlay(alignment: .topLeading) {
-                    Text(isDriving ? "MODO CONDUCCIÓN" : "A PIE · EXPLORACIÓN")
-                        .font(.system(size: 9, weight: .bold)).padding(8)
-                        .background(.black.opacity(0.65)).clipShape(Capsule()).padding(10)
-                }
-                .overlay(alignment: .bottom) {
-                    HStack(spacing: 12) {
-                        moveButton("left", symbol: "arrow.left")
-                        VStack(spacing: 8) {
-                            moveButton("up", symbol: "arrow.up")
-                            moveButton("down", symbol: "arrow.down")
-                        }
-                        moveButton("right", symbol: "arrow.right")
+                .ignoresSafeArea()
+                .overlay {
+                    GeometryReader { _ in
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .gesture(
+                                DragGesture(minimumDistance: 22)
+                                    .onEnded { value in
+                                        let dx = value.translation.width
+                                        let dy = value.translation.height
+                                        guard max(abs(dx), abs(dy)) > 22 else { return }
+                                        if abs(dx) > abs(dy) {
+                                            moveDirection = dx > 0 ? "right" : "left"
+                                        } else {
+                                            moveDirection = dy > 0 ? "down" : "up"
+                                        }
+                                        moveTick += 1
+                                    }
+                            )
                     }
-                    .padding(.bottom, 14)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            HStack(spacing: 8) {
-                panelButton("HABLAR", icon: "bubble.left", panel: .npc)
-                panelButton("TIENDA", icon: "storefront", panel: .shop)
-                panelButton("ROPA", icon: "tshirt", panel: .wardrobe)
-                panelButton("CASA", icon: "house", panel: .house)
+            VStack(spacing: 0) {
+                HStack(spacing: 9) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("CARTEL-GAME").font(.system(size: 13, weight: .black, design: .rounded)).tracking(1.2)
+                        Text(teamName).font(.system(size: 9, weight: .bold)).foregroundStyle(.orange)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(.black.opacity(0.58), in: Capsule())
+
+                    Text("$\(progress.cash)")
+                        .font(.system(size: 12, weight: .heavy, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.green)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(.black.opacity(0.58), in: Capsule())
+
+                    Spacer(minLength: 4)
+
+                    hudButton(isDriving ? "figure.walk" : "car.fill", accessibility: isDriving ? "Bajar de la troca" : "Conducir") {
+                        isDriving.toggle()
+                    }
+                    hudButton("music.note", accessibility: "Radio local") { activePanel = .radio }
+                    hudButton("line.3.horizontal", accessibility: "Menú del juego") { activePanel = .house }
+                    hudButton("xmark", accessibility: "Salir") { onExit() }
+                }
+
+                Spacer()
+
+                HStack(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(isDriving ? "CONDUCCIÓN" : "EXPLORACIÓN")
+                            .font(.system(size: 9, weight: .black)).tracking(1)
+                        Text("DESLIZA PARA MOVERTE")
+                            .font(.system(size: 8, weight: .medium)).foregroundStyle(.white.opacity(0.72))
+                        Text(progress.notice)
+                            .font(.system(size: 9, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+                            .lineLimit(2).frame(maxWidth: 190, alignment: .leading)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 9)
+                    .background(.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 14))
+
+                    Spacer()
+
+                    HStack(spacing: 8) {
+                        hudButton("bubble.left", accessibility: "Hablar con vecino") { activePanel = .npc }
+                        hudButton("storefront", accessibility: "Tienda") { activePanel = .shop }
+                        hudButton("tshirt", accessibility: "Vestidor") { activePanel = .wardrobe }
+                    }
+                }
             }
-            .padding(.horizontal, 12).padding(.vertical, 7)
-
-            activityPanel
-            radioPanel
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+            .padding(.bottom, 16)
         }
+        .background(Color.black)
+        .ignoresSafeArea()
         .sheet(item: $activePanel) { panel in
-            GameLocationSheet(panel: panel, progress: progress)
+            GameLocationSheet(panel: panel, progress: progress, radio: radio)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
+    }
+
+    private func hudButton(_ symbol: String, accessibility: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 39, height: 39)
+                .background(.black.opacity(0.62), in: Circle())
+                .overlay(Circle().stroke(.white.opacity(0.18), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibility)
     }
 
     private func panelButton(_ title: String, icon: String, panel: GamePanel) -> some View {
@@ -266,11 +313,32 @@ private struct GameScreen: View {
 private struct GameLocationSheet: View {
     let panel: GamePanel
     @ObservedObject var progress: LocalGameProgress
+    @ObservedObject var radio: LocalRadioPlayer
 
     var body: some View {
         NavigationStack {
             List {
-                if panel == .npc {
+                if panel == .radio {
+                    Section("RADIO LOCAL · SIN CONEXIÓN") {
+                        ForEach(radio.tracks) { track in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(track.title)
+                                    Text(radio.currentTrack?.id == track.id ? radio.status : "Audio local")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if radio.currentTrack?.id == track.id && radio.isPlaying {
+                                    Button("Pausar") { radio.togglePlayback() }
+                                } else {
+                                    Button("Reproducir") { radio.play(track) }
+                                }
+                            }
+                        }
+                        Text("Los archivos de audio deben estar dentro de Resources para reproducirse.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } else if panel == .npc {
                     Section("CONVERSACIÓN CON UN VECINO") {
                         Text(progress.npcMessage).foregroundStyle(.primary)
                         Button("Hablar de nuevo") { progress.talkToNeighbor() }
@@ -309,7 +377,7 @@ private struct GameLocationSheet: View {
                     Text("Conjunto actual: \(progress.outfit)").font(.caption)
                 }
             }
-            .navigationTitle(panel == .npc ? "Vecino" : panel == .shop ? "Tienda" : panel == .wardrobe ? "Vestidor" : "Casa")
+            .navigationTitle(panel == .radio ? "Radio local" : panel == .npc ? "Vecino" : panel == .shop ? "Tienda" : panel == .wardrobe ? "Vestidor" : "Casa")
             .navigationBarTitleDisplayMode(.inline)
         }
         .preferredColorScheme(.dark)
