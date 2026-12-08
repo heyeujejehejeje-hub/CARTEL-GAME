@@ -1,0 +1,233 @@
+import SwiftUI
+import SceneKit
+
+struct GameSceneView: UIViewRepresentable {
+    let moveDirection: String
+    let moveTick: Int
+    let isDriving: Bool
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> SCNView {
+        let view = SCNView()
+        view.scene = makeScene(coordinator: context.coordinator)
+        view.backgroundColor = UIColor(red: 0.08, green: 0.10, blue: 0.12, alpha: 1)
+        view.allowsCameraControl = true
+        view.antialiasingMode = .multisampling4X
+        view.isPlaying = true
+        return view
+    }
+
+    func updateUIView(_ uiView: SCNView, context: Context) {
+        guard context.coordinator.lastMoveTick != moveTick else { return }
+        context.coordinator.lastMoveTick = moveTick
+
+        let step: Float = isDriving ? 2.0 : 1.1
+        let delta: (Float, Float)
+        switch moveDirection {
+        case "up": delta = (0, -step)
+        case "down": delta = (0, step)
+        case "left": delta = (-step, 0)
+        case "right": delta = (step, 0)
+        default: return
+        }
+
+        let target = isDriving ? context.coordinator.truckNode : context.coordinator.playerNode
+        guard let target else { return }
+        let move = SCNAction.moveBy(x: CGFloat(delta.0), y: 0, z: CGFloat(delta.1), duration: isDriving ? 0.24 : 0.2)
+        move.timingMode = .easeOut
+        target.runAction(move)
+
+        if isDriving {
+            switch moveDirection {
+            case "up": target.eulerAngles.y = 0
+            case "down": target.eulerAngles.y = .pi
+            case "left": target.eulerAngles.y = -.pi / 2
+            case "right": target.eulerAngles.y = .pi / 2
+            default: break
+            }
+        }
+    }
+
+    final class Coordinator {
+        var playerNode: SCNNode?
+        var truckNode: SCNNode?
+        var lastMoveTick = 0
+    }
+
+    private func makeScene(coordinator: Coordinator) -> SCNScene {
+        let scene = SCNScene()
+        scene.background.contents = UIColor(red: 0.08, green: 0.10, blue: 0.12, alpha: 1)
+
+        let cameraNode = SCNNode()
+        cameraNode.camera = SCNCamera()
+        cameraNode.position = SCNVector3(0, 17, 23)
+        cameraNode.eulerAngles = SCNVector3(-0.53, 0, 0)
+        scene.rootNode.addChildNode(cameraNode)
+
+        let ambient = SCNNode()
+        ambient.light = SCNLight()
+        ambient.light?.type = .ambient
+        ambient.light?.color = UIColor(white: 0.65, alpha: 1)
+        scene.rootNode.addChildNode(ambient)
+
+        let sun = SCNNode()
+        sun.light = SCNLight()
+        sun.light?.type = .directional
+        sun.light?.intensity = 850
+        sun.eulerAngles = SCNVector3(-0.8, 0.4, 0)
+        scene.rootNode.addChildNode(sun)
+
+        let ground = SCNFloor()
+        ground.reflectivity = 0
+        let groundNode = SCNNode(geometry: ground)
+        groundNode.geometry?.firstMaterial?.diffuse.contents = UIColor(red: 0.20, green: 0.22, blue: 0.20, alpha: 1)
+        scene.rootNode.addChildNode(groundNode)
+
+        addRoad(width: 8, length: 120, position: SCNVector3(0, 0.05, 0), to: scene)
+        for z in stride(from: -54.0, through: 54.0, by: 8.0) {
+            let dash = SCNBox(width: 0.16, height: 0.1, length: 3.5, chamferRadius: 0)
+            dash.firstMaterial?.diffuse.contents = UIColor.systemYellow
+            let node = SCNNode(geometry: dash)
+            node.position = SCNVector3(0, 0.12, z)
+            scene.rootNode.addChildNode(node)
+        }
+
+        // Side streets make the playable area feel like a connected neighborhood.
+        for z: Float in [-36, 0, 36] {
+            addRoad(width: 44, length: 6, position: SCNVector3(0, 0.045, z), to: scene)
+            for x: Float in stride(from: -18.0, through: 18.0, by: 6.0) {
+                let dash = SCNBox(width: 3.0, height: 0.1, length: 0.14, chamferRadius: 0)
+                dash.firstMaterial?.diffuse.contents = UIColor.white.withAlphaComponent(0.65)
+                let mark = SCNNode(geometry: dash)
+                mark.position = SCNVector3(x, 0.11, z)
+                scene.rootNode.addChildNode(mark)
+            }
+        }
+
+        // Blocks, houses, trees and street lights are generated locally.
+        for row in 0..<8 {
+            let z = Float(row * 14 - 49)
+            for side: Float in [-1, 1] {
+                let x = side * 12.5
+                let height = CGFloat(4 + (row % 3) * 2)
+                let building = SCNBox(width: 6.5, height: height, length: 7.5, chamferRadius: 0.12)
+                building.firstMaterial?.diffuse.contents = row % 2 == 0
+                    ? UIColor(red: 0.31, green: 0.29, blue: 0.25, alpha: 1)
+                    : UIColor(red: 0.25, green: 0.29, blue: 0.30, alpha: 1)
+                let node = SCNNode(geometry: building)
+                node.position = SCNVector3(x, Float(height / 2), z)
+                scene.rootNode.addChildNode(node)
+
+                let door = SCNBox(width: 0.9, height: 1.8, length: 0.08, chamferRadius: 0.02)
+                door.firstMaterial?.diffuse.contents = UIColor(red: 0.12, green: 0.10, blue: 0.08, alpha: 1)
+                let doorNode = SCNNode(geometry: door)
+                doorNode.position = SCNVector3(x, 0.9, z + 3.8)
+                scene.rootNode.addChildNode(doorNode)
+
+                addTree(at: SCNVector3(side * 19, 0, z + 3), to: scene)
+                addStreetLight(at: SCNVector3(side * 5.5, 0, z + 4.5), to: scene)
+            }
+        }
+
+        let player = SCNCapsule(capRadius: 0.42, height: 1.8)
+        player.firstMaterial?.diffuse.contents = UIColor.systemOrange
+        let playerNode = SCNNode(geometry: player)
+        playerNode.position = SCNVector3(-1.8, 1, 8)
+        playerNode.name = "localPlayer"
+        coordinator.playerNode = playerNode
+        scene.rootNode.addChildNode(playerNode)
+
+        // Offline NPC pedestrians follow simple local walking routes.
+        for index in 0..<8 {
+            let npc = SCNCapsule(capRadius: 0.34, height: 1.7)
+            npc.firstMaterial?.diffuse.contents = UIColor(red: 0.22, green: 0.48, blue: 0.72, alpha: 1)
+            let npcNode = SCNNode(geometry: npc)
+            let laneX: Float = index % 2 == 0 ? -2.2 : 2.2
+            npcNode.position = SCNVector3(laneX, 0.9, Float(index * 10 - 35))
+            let direction: Float = index % 2 == 0 ? 0.8 : -0.8
+            let walkOut = SCNAction.moveBy(x: CGFloat(direction), y: 0, z: 0, duration: 2.4)
+            let walkBack = SCNAction.moveBy(x: CGFloat(-direction), y: 0, z: 0, duration: 2.4)
+            let pause = SCNAction.wait(duration: 0.5)
+            npcNode.runAction(.repeatForever(.sequence([walkOut, pause, walkBack, pause])))
+            scene.rootNode.addChildNode(npcNode)
+        }
+
+        coordinator.truckNode = makeArmoredPickup()
+        coordinator.truckNode?.position = SCNVector3(2.5, 0, 8)
+        if let truck = coordinator.truckNode { scene.rootNode.addChildNode(truck) }
+
+        return scene
+    }
+
+    private func addRoad(width: CGFloat, length: CGFloat, position: SCNVector3, to scene: SCNScene) {
+        let road = SCNBox(width: width, height: 0.08, length: length, chamferRadius: 0)
+        road.firstMaterial?.diffuse.contents = UIColor.darkGray
+        let node = SCNNode(geometry: road)
+        node.position = position
+        scene.rootNode.addChildNode(node)
+    }
+
+    private func addTree(at position: SCNVector3, to scene: SCNScene) {
+        let trunk = SCNCylinder(radius: 0.22, height: 1.5)
+        trunk.firstMaterial?.diffuse.contents = UIColor.brown
+        let trunkNode = SCNNode(geometry: trunk)
+        trunkNode.position = SCNVector3(position.x, 0.75, position.z)
+        scene.rootNode.addChildNode(trunkNode)
+
+        let crown = SCNSphere(radius: 1.05)
+        crown.firstMaterial?.diffuse.contents = UIColor(red: 0.12, green: 0.28, blue: 0.16, alpha: 1)
+        let crownNode = SCNNode(geometry: crown)
+        crownNode.position = SCNVector3(position.x, 2.0, position.z)
+        scene.rootNode.addChildNode(crownNode)
+    }
+
+    private func addStreetLight(at position: SCNVector3, to scene: SCNScene) {
+        let pole = SCNCylinder(radius: 0.07, height: 4.2)
+        pole.firstMaterial?.diffuse.contents = UIColor(white: 0.12, alpha: 1)
+        let poleNode = SCNNode(geometry: pole)
+        poleNode.position = SCNVector3(position.x, 2.1, position.z)
+        scene.rootNode.addChildNode(poleNode)
+
+        let lamp = SCNSphere(radius: 0.22)
+        lamp.firstMaterial?.diffuse.contents = UIColor.systemYellow
+        let lampNode = SCNNode(geometry: lamp)
+        lampNode.position = SCNVector3(position.x, 4.2, position.z)
+        scene.rootNode.addChildNode(lampNode)
+    }
+
+    private func makeArmoredPickup() -> SCNNode {
+        let truck = SCNNode()
+        truck.name = "armoredPickup"
+
+        let body = SCNBox(width: 2.25, height: 0.85, length: 4.2, chamferRadius: 0.12)
+        body.firstMaterial?.diffuse.contents = UIColor(red: 0.16, green: 0.18, blue: 0.17, alpha: 1)
+        let bodyNode = SCNNode(geometry: body)
+        bodyNode.position = SCNVector3(0, 0.95, 0)
+        truck.addChildNode(bodyNode)
+
+        let cabin = SCNBox(width: 1.9, height: 0.85, length: 1.8, chamferRadius: 0.08)
+        cabin.firstMaterial?.diffuse.contents = UIColor(red: 0.12, green: 0.14, blue: 0.14, alpha: 1)
+        let cabinNode = SCNNode(geometry: cabin)
+        cabinNode.position = SCNVector3(0, 1.72, -0.25)
+        truck.addChildNode(cabinNode)
+
+        let bumper = SCNBox(width: 2.35, height: 0.22, length: 0.25, chamferRadius: 0.03)
+        bumper.firstMaterial?.diffuse.contents = UIColor.darkGray
+        let bumperNode = SCNNode(geometry: bumper)
+        bumperNode.position = SCNVector3(0, 0.55, 2.15)
+        truck.addChildNode(bumperNode)
+
+        for x: Float in [-1.12, 1.12] {
+            for z: Float in [-1.35, 1.35] {
+                let wheel = SCNCylinder(radius: 0.43, height: 0.24)
+                wheel.firstMaterial?.diffuse.contents = UIColor(white: 0.035, alpha: 1)
+                let wheelNode = SCNNode(geometry: wheel)
+                wheelNode.eulerAngles.z = .pi / 2
+                wheelNode.position = SCNVector3(x, 0.48, z)
+                truck.addChildNode(wheelNode)
+            }
+        }
+        return truck
+    }
+}
