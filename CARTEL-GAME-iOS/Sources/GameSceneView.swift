@@ -166,6 +166,12 @@ struct GameSceneView: UIViewRepresentable {
 
                 addTree(at: SCNVector3(side * 19, 0, z + 3), to: scene)
                 addStreetLight(at: SCNVector3(side * 5.5, 0, z + 4.5), to: scene)
+
+                // Neighborhood storefronts reinforce the Mexican barrio/ranch setting.
+                let storefronts: [Int: String] = [1: "TALLER", 3: "ABARROTES", 5: "TAQUERÍA", 6: "REFACCIONES"]
+                if let title = storefronts[row] {
+                    addNeighborhoodSign(title: title, at: SCNVector3(x, Float(height) + 0.7, z + 3.86), to: scene)
+                }
             }
         }
 
@@ -206,6 +212,27 @@ struct GameSceneView: UIViewRepresentable {
         let node = SCNNode(geometry: road)
         node.position = position
         scene.rootNode.addChildNode(node)
+    }
+
+    private func addNeighborhoodSign(title: String, at position: SCNVector3, to scene: SCNScene) {
+        let board = SCNBox(width: 4.8, height: 0.9, length: 0.12, chamferRadius: 0.04)
+        board.firstMaterial?.diffuse.contents = UIColor(red: 0.12, green: 0.10, blue: 0.08, alpha: 1)
+        let boardNode = SCNNode(geometry: board)
+        boardNode.position = position
+        scene.rootNode.addChildNode(boardNode)
+
+        let lettering = SCNText(string: title, extrusionDepth: 0.01)
+        lettering.font = UIFont.boldSystemFont(ofSize: 7)
+        lettering.flatness = 0.2
+        lettering.firstMaterial?.diffuse.contents = UIColor(red: 0.94, green: 0.78, blue: 0.42, alpha: 1)
+        let textNode = SCNNode(geometry: lettering)
+        let (minimum, maximum) = lettering.boundingBox
+        let width = max(maximum.x - minimum.x, 1)
+        let height = max(maximum.y - minimum.y, 1)
+        let scale = min(0.48 / CGFloat(height), 3.8 / CGFloat(width))
+        textNode.scale = SCNVector3(Float(scale), Float(scale), Float(scale))
+        textNode.position = SCNVector3(position.x - Float(width * scale / 2), position.y - Float(height * scale / 2), position.z + 0.08)
+        scene.rootNode.addChildNode(textNode)
     }
 
     private func addTree(at position: SCNVector3, to scene: SCNScene) {
