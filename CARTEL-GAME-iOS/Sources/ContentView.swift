@@ -33,11 +33,12 @@ private final class LocalGameProgress: ObservableObject {
 
     func talkToNeighbor() {
         let lines = [
-            "Vecino: La tienda está abierta; échale un vistazo.",
-            "Vecino: Hoy está tranquilo por estas calles.",
-            "Vecino: Hay varias zonas por explorar en el barrio.",
-            "Vecino: Puedes cambiar tu ropa en el vestidor.",
-            "Vecino: La casa del personaje está disponible desde el menú."
+            "Vecino: ¡Qué onda, compa! Pásale a la tiendita por un refresco.",
+            "Vecino: En el taller de la esquina siempre hay troca que arreglar.",
+            "Vecino: La taquería prende el carbón cuando cae la tarde.",
+            "Vecino: Date una vuelta por el rancho; hay caminos para explorar.",
+            "Vecino: En el vestidor puedes armar tu estilo buchón o vaquero.",
+            "Vecino: Pon la radio local mientras recorres el barrio, compa."
         ]
         npcMessage = lines.randomElement() ?? lines[0]
         notice = "Hablaste con un vecino."
@@ -278,17 +279,20 @@ private struct GameLocationSheet: View {
                     }
                 } else if panel == .shop {
                     Section("TIENDA DEL BARRIO · DINERO: $\(progress.cash)") {
-                        Text("Agua — $5").foregroundStyle(.primary)
-                        Text("Snack — $10").foregroundStyle(.primary)
-                        Text("Estos artículos son decorativos por ahora; la compra se añadirá en una próxima actualización.")
+                        Label("Refresco — $5", systemImage: "waterbottle").foregroundStyle(.primary)
+                        Label("Botana — $10", systemImage: "takeoutbag.and.cup.and.straw").foregroundStyle(.primary)
+                        Label("Accesorios y ropa — visita el vestidor", systemImage: "tshirt").foregroundStyle(.primary)
+                        Text("La tiendita ya tiene identidad de barrio; las compras de consumibles todavía están pendientes.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 } else if panel == .wardrobe {
                     Section("VESTIDOR · DINERO: $\(progress.cash)") {
-                        outfitRow("Ropa urbana", cost: 0)
-                        outfitRow("Conjunto deportivo", cost: 40)
-                        outfitRow("Chaqueta táctica ficticia", cost: 75)
-                        outfitRow("Conjunto elegante", cost: 100)
+                        outfitRow("Ropa urbana de barrio", cost: 0)
+                        outfitRow("Look buchón · cadena y esclava de oro", cost: 120)
+                        outfitRow("Look vaquero norteño · botas y tejana", cost: 90)
+                        outfitRow("Look deportivo", cost: 60)
+                        outfitRow("Look táctico ficticio", cost: 75)
+                        outfitRow("Look de fiesta · camisa y botas", cost: 100)
                     }
                 } else {
                     Section("CASA DEL PERSONAJE") {
