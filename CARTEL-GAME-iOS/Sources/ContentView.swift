@@ -6,19 +6,37 @@ private enum GameTeam: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+private enum GamePanel: String, Identifiable {
+    case shop, wardrobe, house
+    var id: String { rawValue }
+}
+
 @MainActor
 private final class LocalGameProgress: ObservableObject {
     @Published private(set) var cash: Int
     @Published private(set) var visitedPoints: Int
     @Published private(set) var notice: String
+    @Published private(set) var outfit: String
 
     private let cashKey = "cartelGameOfflineCash"
     private let visitsKey = "cartelGameVisitedPoints"
+    private let outfitKey = "cartelGameSelectedOutfit"
 
     init() {
         cash = UserDefaults.standard.integer(forKey: cashKey)
         visitedPoints = UserDefaults.standard.integer(forKey: visitsKey)
+        outfit = UserDefaults.standard.string(forKey: outfitKey) ?? "Ropa urbana"
         notice = "Explora el barrio y descubre sus lugares."
+    }
+
+    func purchaseOutfit(_ name: String, cost: Int) {
+        guard outfit != name else { notice = "Ya llevas ese conjunto."; return }
+        guard cash >= cost else { notice = "No tienes suficiente dinero del juego."; return }
+        cash -= cost
+        outfit = name
+        UserDefaults.standard.set(cash, forKey: cashKey)
+        UserDefaults.standard.set(outfit, forKey: outfitKey)
+        notice = "Conjunto equipado: \\(name)."
     }
 
     func visitNextPoint() {
@@ -100,6 +118,7 @@ private struct GameScreen: View {
     @State private var isDriving = false
     @StateObject private var radio = LocalRadioPlayer()
     @StateObject private var progress = LocalGameProgress()
+    @State private var activePanel: GamePanel?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -138,9 +157,32 @@ private struct GameScreen: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
+            HStack(spacing: 8) {
+                panelButton("TIENDA", icon: "storefront", panel: .shop)
+                panelButton("ROPA", icon: "tshirt", panel: .wardrobe)
+                panelButton("CASA", icon: "house", panel: .house)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 7)
+
             activityPanel
             radioPanel
         }
+        .sheet(item: $activePanel) { panel in
+            GameLocationSheet(panel: panel, progress: progress)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+    }
+
+    private func panelButton(_ title: String, icon: String, panel: GamePanel) -> some View {
+        Button { activePanel = panel } label: {
+            Label(title, systemImage: icon)
+                .font(.system(size: 10, weight: .bold))
+                .frame(maxWidth: .infinity).padding(.vertical, 10)
+                .background(Color.white.opacity(0.09))
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
     }
 
     private var activityPanel: some View {
@@ -201,5 +243,68 @@ private struct GameScreen: View {
                 .overlay(Circle().stroke(Color.white.opacity(0.55), lineWidth: 1)).clipShape(Circle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+
+private struct GameLocationSheet: View {
+    let panel: GamePanel
+    @ObservedObject var progress: LocalGameProgress
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if panel == .shop {
+                    Section("TIENDA DEL BARRIO · DINERO: $\\(progress.cash)") {
+                        Text("Agua — $5").foregroundStyle(.primary)
+                        Text("Snack — $10").foregroundStyle(.primary)
+                        Text("Estos artículos son decorativos por ahora; la compra se añadirá en una próxima actualización.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } else if panel == .wardrobe {
+                    Section("VESTIDOR · DINERO: $\\(progress.cash)") {
+                        outfitRow("Ropa urbana", cost: 0)
+                        outfitRow("Conjunto deportivo", cost: 40)
+                        outfitRow("Chaqueta táctica ficticia", cost: 75)
+                        outfitRow("Conjunto elegante", cost: 100)
+                    }
+                } else {
+                    Section("CASA DEL PERSONAJE") {
+                        Label("Descanso", systemImage: "bed.double")
+                        Text("Este es el primer menú del interior. La exploración física dentro de las habitaciones todavía está pendiente.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Label("Guardar progreso", systemImage: "externaldrive")
+                        Text("El dinero, los puntos de exploración y el conjunto equipado se guardan localmente.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Section("ESTADO") {
+                    Text(progress.notice).font(.caption)
+                    Text("Conjunto actual: \\(progress.outfit)").font(.caption)
+                }
+            }
+            .navigationTitle(panel == .shop ? "Tienda" : panel == .wardrobe ? "Vestidor" : "Casa")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    @ViewBuilder
+    private func outfitRow(_ name: String, cost: Int) -> some View {
+        HStack {
+            VStack(alignment: .leading) {
+                Text(name)
+                Text(cost == 0 ? "Gratis" : "$\\(cost)").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if progress.outfit == name {
+                Label("Equipado", systemImage: "checkmark").font(.caption.bold()).foregroundStyle(.green)
+            } else {
+                Button(cost == 0 ? "Equipar" : "Comprar") {
+                    progress.purchaseOutfit(name, cost: cost)
+                }
+                .font(.caption.bold())
+            }
+        }
     }
 }
