@@ -36,7 +36,7 @@ private final class LocalGameProgress: ObservableObject {
         outfit = name
         UserDefaults.standard.set(cash, forKey: cashKey)
         UserDefaults.standard.set(outfit, forKey: outfitKey)
-        notice = "Conjunto equipado: \\(name)."
+        notice = "Conjunto equipado: \(name)."
     }
 
     func visitNextPoint() {
@@ -255,14 +255,14 @@ private struct GameLocationSheet: View {
         NavigationStack {
             List {
                 if panel == .shop {
-                    Section("TIENDA DEL BARRIO · DINERO: $\\(progress.cash)") {
+                    Section("TIENDA DEL BARRIO · DINERO: $\(progress.cash)") {
                         Text("Agua — $5").foregroundStyle(.primary)
                         Text("Snack — $10").foregroundStyle(.primary)
                         Text("Estos artículos son decorativos por ahora; la compra se añadirá en una próxima actualización.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 } else if panel == .wardrobe {
-                    Section("VESTIDOR · DINERO: $\\(progress.cash)") {
+                    Section("VESTIDOR · DINERO: $\(progress.cash)") {
                         outfitRow("Ropa urbana", cost: 0)
                         outfitRow("Conjunto deportivo", cost: 40)
                         outfitRow("Chaqueta táctica ficticia", cost: 75)
@@ -280,7 +280,7 @@ private struct GameLocationSheet: View {
                 }
                 Section("ESTADO") {
                     Text(progress.notice).font(.caption)
-                    Text("Conjunto actual: \\(progress.outfit)").font(.caption)
+                    Text("Conjunto actual: \(progress.outfit)").font(.caption)
                 }
             }
             .navigationTitle(panel == .shop ? "Tienda" : panel == .wardrobe ? "Vestidor" : "Casa")
@@ -294,7 +294,7 @@ private struct GameLocationSheet: View {
         HStack {
             VStack(alignment: .leading) {
                 Text(name)
-                Text(cost == 0 ? "Gratis" : "$\\(cost)").font(.caption).foregroundStyle(.secondary)
+                Text(cost == 0 ? "Gratis" : "$\(cost)").font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             if progress.outfit == name {
