@@ -97,6 +97,8 @@ struct ContentView: View {
 private struct GameScreen: View {
     let teamName: String
     let onExit: () -> Void
+    @State private var moveDirection = ""
+    @State private var moveTick = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -111,8 +113,38 @@ private struct GameScreen: View {
                     .tint(.orange)
             }
             .padding()
-            GameSceneView()
+
+            GameSceneView(moveDirection: moveDirection, moveTick: moveTick)
+                .overlay(alignment: .bottom) {
+                    VStack(spacing: 8) {
+                        HStack(spacing: 12) {
+                            moveButton("left", symbol: "arrow.left")
+                            VStack(spacing: 8) {
+                                moveButton("up", symbol: "arrow.up")
+                                moveButton("down", symbol: "arrow.down")
+                            }
+                            moveButton("right", symbol: "arrow.right")
+                        }
+                    }
+                    .padding(.bottom, 28)
+                }
                 .ignoresSafeArea(edges: .bottom)
         }
+    }
+
+    private func moveButton(_ direction: String, symbol: String) -> some View {
+        Button {
+            moveDirection = direction
+            moveTick += 1
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 54, height: 54)
+                .background(.black.opacity(0.68))
+                .overlay(Circle().stroke(Color.white.opacity(0.55), lineWidth: 1))
+                .clipShape(Circle())
+        }
+        .buttonStyle(.plain)
     }
 }
