@@ -7,7 +7,7 @@ private enum GameTeam: String, CaseIterable, Identifiable {
 }
 
 private enum GamePanel: String, Identifiable {
-    case shop, wardrobe, house
+    case shop, wardrobe, house, npc
     var id: String { rawValue }
 }
 
@@ -17,6 +17,7 @@ private final class LocalGameProgress: ObservableObject {
     @Published private(set) var visitedPoints: Int
     @Published private(set) var notice: String
     @Published private(set) var outfit: String
+    @Published private(set) var npcMessage: String
 
     private let cashKey = "cartelGameOfflineCash"
     private let visitsKey = "cartelGameVisitedPoints"
@@ -27,6 +28,19 @@ private final class LocalGameProgress: ObservableObject {
         visitedPoints = UserDefaults.standard.integer(forKey: visitsKey)
         outfit = UserDefaults.standard.string(forKey: outfitKey) ?? "Ropa urbana"
         notice = "Explora el barrio y descubre sus lugares."
+        npcMessage = "Vecino: ¡Qué onda! Bienvenido al barrio."
+    }
+
+    func talkToNeighbor() {
+        let lines = [
+            "Vecino: La tienda está abierta; échale un vistazo.",
+            "Vecino: Hoy está tranquilo por estas calles.",
+            "Vecino: Hay varias zonas por explorar en el barrio.",
+            "Vecino: Puedes cambiar tu ropa en el vestidor.",
+            "Vecino: La casa del personaje está disponible desde el menú."
+        ]
+        npcMessage = lines.randomElement() ?? lines[0]
+        notice = "Hablaste con un vecino."
     }
 
     func purchaseOutfit(_ name: String, cost: Int) {
@@ -158,6 +172,7 @@ private struct GameScreen: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             HStack(spacing: 8) {
+                panelButton("HABLAR", icon: "bubble.left", panel: .npc)
                 panelButton("TIENDA", icon: "storefront", panel: .shop)
                 panelButton("ROPA", icon: "tshirt", panel: .wardrobe)
                 panelButton("CASA", icon: "house", panel: .house)
@@ -254,7 +269,14 @@ private struct GameLocationSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if panel == .shop {
+                if panel == .npc {
+                    Section("CONVERSACIÓN CON UN VECINO") {
+                        Text(progress.npcMessage).foregroundStyle(.primary)
+                        Button("Hablar de nuevo") { progress.talkToNeighbor() }
+                        Text("Conversaciones sencillas sin conexión. Los vecinos todavía no tienen diálogo por proximidad.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } else if panel == .shop {
                     Section("TIENDA DEL BARRIO · DINERO: $\(progress.cash)") {
                         Text("Agua — $5").foregroundStyle(.primary)
                         Text("Snack — $10").foregroundStyle(.primary)
@@ -283,7 +305,7 @@ private struct GameLocationSheet: View {
                     Text("Conjunto actual: \(progress.outfit)").font(.caption)
                 }
             }
-            .navigationTitle(panel == .shop ? "Tienda" : panel == .wardrobe ? "Vestidor" : "Casa")
+            .navigationTitle(panel == .npc ? "Vecino" : panel == .shop ? "Tienda" : panel == .wardrobe ? "Vestidor" : "Casa")
             .navigationBarTitleDisplayMode(.inline)
         }
         .preferredColorScheme(.dark)
