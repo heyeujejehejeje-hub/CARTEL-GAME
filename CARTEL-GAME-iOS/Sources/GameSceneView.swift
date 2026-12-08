@@ -12,8 +12,9 @@ struct GameSceneView: UIViewRepresentable {
         let view = SCNView()
         view.scene = makeScene(coordinator: context.coordinator)
         view.backgroundColor = UIColor(red: 0.08, green: 0.10, blue: 0.12, alpha: 1)
-        view.allowsCameraControl = true
+        view.allowsCameraControl = false
         view.antialiasingMode = .multisampling4X
+        view.preferredFramesPerSecond = 60
         view.isPlaying = true
         return view
     }
@@ -30,7 +31,7 @@ struct GameSceneView: UIViewRepresentable {
                 truck.position = SCNVector3(player.position.x + 2.5, 0, player.position.z)
                 player.isHidden = true
             } else {
-                player.position = SCNVector3(truck.position.x - 2.5, 1, truck.position.z)
+                player.position = SCNVector3(truck.position.x - 2.5, 0, truck.position.z)
                 player.isHidden = false
             }
             coordinator.lastDrivingState = isDriving
@@ -175,22 +176,34 @@ struct GameSceneView: UIViewRepresentable {
             }
         }
 
-        let player = SCNCapsule(capRadius: 0.42, height: 1.8)
-        player.firstMaterial?.diffuse.contents = UIColor.systemOrange
-        let playerNode = SCNNode(geometry: player)
-        playerNode.position = SCNVector3(-1.8, 1, 8)
+        let playerNode = makeCharacter(
+            modelName: "player_character",
+            shirtColor: UIColor(red: 0.20, green: 0.22, blue: 0.24, alpha: 1),
+            skinColor: UIColor(red: 0.62, green: 0.39, blue: 0.25, alpha: 1),
+            index: 0
+        )
+        playerNode.position = SCNVector3(-1.8, 0, 8)
         playerNode.name = "localPlayer"
         coordinator.playerNode = playerNode
         scene.rootNode.addChildNode(playerNode)
         coordinator.followCamera(target: playerNode)
 
         // Offline NPC pedestrians follow simple local walking routes.
+        let npcShirts: [UIColor] = [
+            UIColor(red: 0.30, green: 0.39, blue: 0.52, alpha: 1),
+            UIColor(red: 0.48, green: 0.24, blue: 0.18, alpha: 1),
+            UIColor(red: 0.20, green: 0.38, blue: 0.28, alpha: 1),
+            UIColor(red: 0.54, green: 0.48, blue: 0.35, alpha: 1)
+        ]
         for index in 0..<8 {
-            let npc = SCNCapsule(capRadius: 0.34, height: 1.7)
-            npc.firstMaterial?.diffuse.contents = UIColor(red: 0.22, green: 0.48, blue: 0.72, alpha: 1)
-            let npcNode = SCNNode(geometry: npc)
+            let npcNode = makeCharacter(
+                modelName: "npc_character",
+                shirtColor: npcShirts[index % npcShirts.count],
+                skinColor: UIColor(red: 0.60 + CGFloat(index % 3) * 0.035, green: 0.37, blue: 0.23, alpha: 1),
+                index: index + 1
+            )
             let laneX: Float = index % 2 == 0 ? -2.2 : 2.2
-            npcNode.position = SCNVector3(laneX, 0.9, Float(index * 10 - 35))
+            npcNode.position = SCNVector3(laneX, 0, Float(index * 10 - 35))
             let direction: Float = index % 2 == 0 ? 0.8 : -0.8
             let walkOut = SCNAction.moveBy(x: CGFloat(direction), y: 0, z: 0, duration: 2.4)
             let walkBack = SCNAction.moveBy(x: CGFloat(-direction), y: 0, z: 0, duration: 2.4)
@@ -204,6 +217,84 @@ struct GameSceneView: UIViewRepresentable {
         if let truck = coordinator.truckNode { scene.rootNode.addChildNode(truck) }
 
         return scene
+    }
+
+    private func makeCharacter(modelName: String, shirtColor: UIColor, skinColor: UIColor, index: Int) -> SCNNode {
+        if let url = Bundle.main.url(forResource: modelName, withExtension: "usdz"),
+           let loadedScene = try? SCNScene(url: url, options: nil) {
+            let model = loadedScene.rootNode.clone()
+            model.scale = SCNVector3(0.95, 0.95, 0.95)
+            model.name = modelName
+            return model
+        }
+
+        let character = SCNNode()
+        character.name = "proceduralCharacter_\(index)"
+
+        let torso = SCNCapsule(capRadius: 0.31, height: 0.86)
+        torso.firstMaterial?.diffuse.contents = shirtColor
+        let torsoNode = SCNNode(geometry: torso)
+        torsoNode.position = SCNVector3(0, 1.13, 0)
+        character.addChildNode(torsoNode)
+
+        let belt = SCNBox(width: 0.58, height: 0.09, length: 0.31, chamferRadius: 0.025)
+        belt.firstMaterial?.diffuse.contents = UIColor(red: 0.13, green: 0.10, blue: 0.08, alpha: 1)
+        let beltNode = SCNNode(geometry: belt)
+        beltNode.position = SCNVector3(0, 0.77, 0)
+        character.addChildNode(beltNode)
+
+        let neck = SCNCylinder(radius: 0.105, height: 0.18)
+        neck.firstMaterial?.diffuse.contents = skinColor
+        let neckNode = SCNNode(geometry: neck)
+        neckNode.position = SCNVector3(0, 1.62, 0)
+        character.addChildNode(neckNode)
+
+        let head = SCNSphere(radius: 0.245)
+        head.segmentCount = 20
+        head.firstMaterial?.diffuse.contents = skinColor
+        let headNode = SCNNode(geometry: head)
+        headNode.position = SCNVector3(0, 1.83, 0)
+        character.addChildNode(headNode)
+
+        let hair = SCNSphere(radius: 0.25)
+        hair.firstMaterial?.diffuse.contents = UIColor(red: 0.075, green: 0.055, blue: 0.045, alpha: 1)
+        let hairNode = SCNNode(geometry: hair)
+        hairNode.scale = SCNVector3(1, 0.46, 1)
+        hairNode.position = SCNVector3(0, 2.00, -0.015)
+        character.addChildNode(hairNode)
+
+        for side: Float in [-1, 1] {
+            let arm = SCNCapsule(capRadius: 0.115, height: 0.67)
+            arm.firstMaterial?.diffuse.contents = shirtColor
+            let armNode = SCNNode(geometry: arm)
+            armNode.position = SCNVector3(side * 0.39, 1.16, 0)
+            armNode.eulerAngles.z = side * -0.10
+            character.addChildNode(armNode)
+
+            let leg = SCNCapsule(capRadius: 0.14, height: 0.78)
+            leg.firstMaterial?.diffuse.contents = UIColor(red: 0.12, green: 0.13, blue: 0.15, alpha: 1)
+            let legNode = SCNNode(geometry: leg)
+            legNode.position = SCNVector3(side * 0.17, 0.43, 0)
+            character.addChildNode(legNode)
+
+            let shoe = SCNBox(width: 0.31, height: 0.15, length: 0.42, chamferRadius: 0.035)
+            shoe.firstMaterial?.diffuse.contents = UIColor(red: 0.10, green: 0.075, blue: 0.055, alpha: 1)
+            let shoeNode = SCNNode(geometry: shoe)
+            shoeNode.position = SCNVector3(side * 0.17, 0.09, 0.055)
+            character.addChildNode(shoeNode)
+        }
+
+        let chain = SCNTorus(ringRadius: 0.145, pipeRadius: 0.022)
+        chain.firstMaterial?.diffuse.contents = UIColor(red: 0.83, green: 0.62, blue: 0.20, alpha: 1)
+        let chainNode = SCNNode(geometry: chain)
+        chainNode.eulerAngles.x = .pi / 2
+        chainNode.position = SCNVector3(0, 1.48, 0.015)
+        character.addChildNode(chainNode)
+
+        let idleUp = SCNAction.moveBy(x: 0, y: 0.025, z: 0, duration: 0.8)
+        let idleDown = SCNAction.moveBy(x: 0, y: -0.025, z: 0, duration: 0.8)
+        character.runAction(.repeatForever(.sequence([idleUp, idleDown])))
+        return character
     }
 
     private func addRoad(width: CGFloat, length: CGFloat, position: SCNVector3, to scene: SCNScene) {
