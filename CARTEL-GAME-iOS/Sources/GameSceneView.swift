@@ -2,9 +2,16 @@ import SwiftUI
 import SceneKit
 
 struct GameSceneView: UIViewRepresentable {
+    let moveDirection: String
+    let moveTick: Int
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
     func makeUIView(context: Context) -> SCNView {
         let view = SCNView()
-        view.scene = makeScene()
+        view.scene = makeScene(coordinator: context.coordinator)
         view.backgroundColor = UIColor(red: 0.08, green: 0.10, blue: 0.12, alpha: 1)
         view.allowsCameraControl = true
         view.antialiasingMode = .multisampling4X
@@ -12,9 +19,30 @@ struct GameSceneView: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ uiView: SCNView, context: Context) {}
+    func updateUIView(_ uiView: SCNView, context: Context) {
+        guard context.coordinator.lastMoveTick != moveTick else { return }
+        context.coordinator.lastMoveTick = moveTick
 
-    private func makeScene() -> SCNScene {
+        let step: Float = 1.1
+        let delta: (Float, Float)
+        switch moveDirection {
+        case "up": delta = (0, -step)
+        case "down": delta = (0, step)
+        case "left": delta = (-step, 0)
+        case "right": delta = (step, 0)
+        default: return
+        }
+        let move = SCNAction.moveBy(x: CGFloat(delta.0), y: 0, z: CGFloat(delta.1), duration: 0.2)
+        move.timingMode = .easeOut
+        context.coordinator.playerNode?.runAction(move)
+    }
+
+    final class Coordinator {
+        var playerNode: SCNNode?
+        var lastMoveTick = 0
+    }
+
+    private func makeScene(coordinator: Coordinator) -> SCNScene {
         let scene = SCNScene()
         scene.background.contents = UIColor(red: 0.08, green: 0.10, blue: 0.12, alpha: 1)
 
@@ -72,9 +100,11 @@ struct GameSceneView: UIViewRepresentable {
         player.firstMaterial?.diffuse.contents = UIColor.systemOrange
         let playerNode = SCNNode(geometry: player)
         playerNode.position = SCNVector3(0, 1, 7)
+        playerNode.name = "localPlayer"
+        coordinator.playerNode = playerNode
         scene.rootNode.addChildNode(playerNode)
 
-        // NPCs with simple local walking routes (no networking).
+        // NPCs follow simple local walking routes; no network connection is used.
         for index in 0..<4 {
             let npc = SCNCapsule(capRadius: 0.34, height: 1.7)
             npc.firstMaterial?.diffuse.contents = UIColor(red: 0.22, green: 0.48, blue: 0.72, alpha: 1)
@@ -88,7 +118,7 @@ struct GameSceneView: UIViewRepresentable {
             scene.rootNode.addChildNode(npcNode)
         }
 
-        // Provisional parked armored pickup. Replace with the user's original 3D model later.
+        // Provisional parked pickup; the original 3D vehicle model will replace it.
         let truck = SCNNode()
         truck.name = "armoredPickupPlaceholder"
 
