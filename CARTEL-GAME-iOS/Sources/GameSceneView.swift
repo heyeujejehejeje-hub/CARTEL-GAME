@@ -129,6 +129,29 @@ struct GameSceneView: UIViewRepresentable {
         scene.rootNode.addChildNode(groundNode)
 
         addRoad(width: 8, length: 120, position: SCNVector3(0, 0.05, 0), to: scene)
+
+        // Dusty shoulders and gravel patches create a transition from asphalt
+        // to the neighborhood lots instead of a single endless flat floor.
+        for side: Float in [-1, 1] {
+            let shoulder = SCNBox(width: 8.5, height: 0.035, length: 120, chamferRadius: 0)
+            shoulder.firstMaterial?.diffuse.contents = UIColor(red: 0.34, green: 0.29, blue: 0.21, alpha: 1)
+            let shoulderNode = SCNNode(geometry: shoulder)
+            shoulderNode.position = SCNVector3(side * 8.1, 0.025, 0)
+            scene.rootNode.addChildNode(shoulderNode)
+
+            for index in 0..<34 {
+                let pebble = SCNSphere(radius: CGFloat(0.07 + (index % 3) * 0.025))
+                pebble.firstMaterial?.diffuse.contents = index % 2 == 0
+                    ? UIColor(red: 0.42, green: 0.36, blue: 0.27, alpha: 1)
+                    : UIColor(red: 0.25, green: 0.24, blue: 0.20, alpha: 1)
+                let pebbleNode = SCNNode(geometry: pebble)
+                let x = side * Float(4.8 + (index % 5) * 1.2)
+                let z = Float((index * 17) % 112 - 56)
+                pebbleNode.position = SCNVector3(x, 0.09, z)
+                scene.rootNode.addChildNode(pebbleNode)
+            }
+        }
+
         for z in stride(from: -54.0, through: 54.0, by: 8.0) {
             let dash = SCNBox(width: 0.16, height: 0.1, length: 3.5, chamferRadius: 0)
             dash.firstMaterial?.diffuse.contents = UIColor.systemYellow
@@ -168,6 +191,34 @@ struct GameSceneView: UIViewRepresentable {
                 let doorNode = SCNNode(geometry: door)
                 doorNode.position = SCNVector3(x, 0.9, z + 3.8)
                 scene.rootNode.addChildNode(doorNode)
+
+                // Facade trim, upper windows and a roof edge break up the
+                // plain block silhouette while keeping everything procedural.
+                let roofTrim = SCNBox(width: 6.72, height: 0.18, length: 7.72, chamferRadius: 0.025)
+                roofTrim.firstMaterial?.diffuse.contents = UIColor(red: 0.16, green: 0.15, blue: 0.13, alpha: 1)
+                let trimNode = SCNNode(geometry: roofTrim)
+                trimNode.position = SCNVector3(x, Float(height) + 0.09, z)
+                scene.rootNode.addChildNode(trimNode)
+
+                for windowSide: Float in [-1, 1] {
+                    let frame = SCNBox(width: 1.22, height: 1.12, length: 0.13, chamferRadius: 0.025)
+                    frame.firstMaterial?.diffuse.contents = UIColor(red: 0.12, green: 0.10, blue: 0.085, alpha: 1)
+                    let frameNode = SCNNode(geometry: frame)
+                    frameNode.position = SCNVector3(x + windowSide * 1.75, Float(height) * 0.67, z + 3.82)
+                    scene.rootNode.addChildNode(frameNode)
+
+                    let glass = SCNBox(width: 0.98, height: 0.88, length: 0.035, chamferRadius: 0.01)
+                    glass.firstMaterial?.diffuse.contents = UIColor(red: 0.20, green: 0.31, blue: 0.34, alpha: 1)
+                    let glassNode = SCNNode(geometry: glass)
+                    glassNode.position = SCNVector3(x + windowSide * 1.75, Float(height) * 0.67, z + 3.91)
+                    scene.rootNode.addChildNode(glassNode)
+
+                    let sill = SCNBox(width: 1.38, height: 0.10, length: 0.24, chamferRadius: 0.015)
+                    sill.firstMaterial?.diffuse.contents = UIColor(red: 0.65, green: 0.57, blue: 0.43, alpha: 1)
+                    let sillNode = SCNNode(geometry: sill)
+                    sillNode.position = SCNVector3(x + windowSide * 1.75, Float(height) * 0.67 - 0.62, z + 3.92)
+                    scene.rootNode.addChildNode(sillNode)
+                }
 
                 addTree(at: SCNVector3(side * 19, 0, z + 3), to: scene)
                 addStreetLight(at: SCNVector3(side * 5.5, 0, z + 4.5), to: scene)
